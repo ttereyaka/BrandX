@@ -15,7 +15,7 @@ var uploadedFiles = { qr: null }, returnFiles = { qr: null };
 var activeCategory = 'all', allUserOrders = [], allUserReturns = [];
 var SHEET_ID = '108ikNY2z7iMQj2PE9AC_3ege2g1_-9naUpscKnjGONs';
 var SHEET_NAME = 'Лист10';
-var SERVER_URL = 'https://brandx-production-c65f.up.railway.app';
+var SERVER_URL = 'https://brandx-ttereyaka.msk1.amvera.tech';
 
 function loadData() {
   console.log('Загружаем данные...');
