@@ -10,7 +10,11 @@ const app = express();
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const bot = new Telegraf(BOT_TOKEN);
 const ADMIN_ID = process.env.ADMIN_ID;
-const WEB_APP_URL = process.env.WEB_APP_URL || 'https://brandx-production-c65f.up.railway.app';
+
+const DEFAULT_WEB_APP_URL = 'https://brandx-ttereyaka.msk1.amvera.tech';
+const rawWebAppUrl = String(process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).trim();
+const matchedUrl = rawWebAppUrl.match(/https?:\/\/[^\s)\]]+/);
+const WEB_APP_URL = (matchedUrl ? matchedUrl[0] : DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
 
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 fs.mkdirSync(DATA_DIR, { recursive: true });
