@@ -19,7 +19,7 @@ var activeCategory = 'all', allUserOrders = [], allUserReturns = [];
 var SHEET_ID = '108ikNY2z7iMQj2PE9AC_3ege2g1_-9naUpscKnjGONs';
 var SHEET_NAME = 'Лист10';
 var SERVER_URL = 'https://brandx-ttereyaka.msk1.amvera.tech';
-var CACHE_KEY = 'brandx_products_cache_v1';
+var CACHE_KEY = 'brandx_products_cache_v2';
 
 var FALLBACK_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">' +
@@ -27,6 +27,27 @@ var FALLBACK_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
   '<text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#666666" font-family="sans-serif" font-size="24" font-weight="bold">BRAND X</text>' +
   '</svg>'
 );
+
+function pickField(obj, keys) {
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== '') {
+      return obj[k];
+    }
+  }
+  return '';
+}
+
+function normalizeRowKeys(row) {
+  var out = {};
+  if (!row || typeof row !== 'object') return out;
+  var keys = Object.keys(row);
+  for (var i = 0; i < keys.length; i++) {
+    var cleanKey = String(keys[i]).toLowerCase().trim();
+    out[cleanKey] = row[keys[i]];
+  }
+  return out;
+}
 
 function normalizeImageUrl(url) {
   if (!url) return FALLBACK_IMG;
@@ -52,30 +73,44 @@ function parseSheetRows(rawData) {
   if (!Array.isArray(rawData)) return list;
 
   for (var i = 0; i < rawData.length; i++) {
-    var row = rawData[i] || {};
-    var sizes = {};
-    if (row.s !== undefined && row.s !== '') sizes['S'] = Number(row.s) || 0;
-    if (row.m !== undefined && row.m !== '') sizes['M'] = Number(row.m) || 0;
-    if (row.l !== undefined && row.l !== '') sizes['L'] = Number(row.l) || 0;
-    if (row.xl !== undefined && row.xl !== '') sizes['XL'] = Number(row.xl) || 0;
-    if (row['2xl'] !== undefined && row['2xl'] !== '') sizes['2XL'] = Number(row['2xl']) || 0;
-    if (row['3xl'] !== undefined && row['3xl'] !== '') sizes['3XL'] = Number(row['3xl']) || 0;
+    var row = normalizeRowKeys(rawData[i]);
+    var name = String(pickField(row, ['name', 'title', 'название', 'товар', 'product'])).trim();
+    var priceRaw = pickField(row, ['price', 'цена', 'стоимость']);
+    var imageRaw = pickField(row, ['image', 'img', 'photo', 'pic', 'фото', 'картинка', 'ссылка']);
+    var categoryRaw = pickField(row, ['category', 'cat', 'категория', 'раздел']);
 
-    var isLimited = false;
-    if (row.limited) {
-      var limitedStr = String(row.limited).toLowerCase();
-      if (limitedStr === 'да' || limitedStr === 'true') isLimited = true;
+    if (!name && !priceRaw && !imageRaw) continue;
+
+    var sizes = {};
+    var sizeMap = [
+      ['s', 'S'], ['m', 'M'], ['l', 'L'],
+      ['xl', 'XL'], ['2xl', '2XL'], ['xxl', '2XL'],
+      ['3xl', '3XL'], ['xxxl', '3XL']
+    ];
+    for (var s = 0; s < sizeMap.length; s++) {
+      var val = row[sizeMap[s][0]];
+      if (val !== undefined && String(val).trim() !== '') {
+        sizes[sizeMap[s][1]] = Number(String(val).replace(/[^\d.-]/g, '')) || 0;
+      }
     }
 
-    var parsedId = Number(row.id);
+    var limitedVal = pickField(row, ['limited', 'лимитка', 'хит']);
+    var isLimited = false;
+    if (limitedVal) {
+      var limitedStr = String(limitedVal).toLowerCase().trim();
+      if (limitedStr === 'да' || limitedStr === 'true' || limitedStr === '1') isLimited = true;
+    }
+
+    var idRaw = pickField(row, ['id', 'артикул', 'номер']);
+    var parsedId = Number(String(idRaw).replace(/[^\d]/g, ''));
     if (!parsedId || isNaN(parsedId)) parsedId = i + 1;
 
     list.push({
       id: parsedId,
-      category: String(row.category || 'other').toLowerCase().trim(),
-      name: String(row.name || 'Без названия'),
-      price: Number(String(row.price || '0').replace(/[^\d.]/g, '')) || 0,
-      image: normalizeImageUrl(row.image),
+      category: String(categoryRaw || 'other').toLowerCase().trim(),
+      name: name || 'Без названия',
+      price: Number(String(priceRaw || '0').replace(/[^\d.]/g, '')) || 0,
+      image: normalizeImageUrl(imageRaw),
       sizes: sizes,
       limited: isLimited
     });
