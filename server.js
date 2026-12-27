@@ -16,6 +16,9 @@ const rawWebAppUrl = String(process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).trim
 const matchedUrl = rawWebAppUrl.match(/https?:\/\/[^\s)\]]+/);
 const WEB_APP_URL = (matchedUrl ? matchedUrl[0] : DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
 
+const SHEET_ID = process.env.SHEET_ID || '108ikNY2z7iMQj2PE9AC_3ege2g1_-9naUpscKnjGONs';
+const SHEET_NAME = process.env.SHEET_NAME || 'Лист10';
+
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -42,22 +45,51 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 const publicPath = path.join(__dirname, 'public');
-app.use(express.static(publicPath));
+app.use(express.static(publicPath, { maxAge: '7d' }));
 app.get('/', (req, res) => res.sendFile(path.join(publicPath, 'index.html')));
 
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const RETURNS_FILE = path.join(DATA_DIR, 'returns.json');
+const CATALOG_CACHE_FILE = path.join(DATA_DIR, 'catalog_cache.json');
 
-const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return []; } };
+const readJson = (f, fallback = []) => {
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return fallback; }
+};
 const writeJson = (f, data) => {
   const tmp = f + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
   fs.renameSync(tmp, f);
 };
-const loadOrders = () => readJson(ORDERS_FILE);
+const loadOrders = () => readJson(ORDERS_FILE, []);
 const saveOrders = d => writeJson(ORDERS_FILE, d);
-const loadReturns = () => readJson(RETURNS_FILE);
+const loadReturns = () => readJson(RETURNS_FILE, []);
 const saveReturns = d => writeJson(RETURNS_FILE, d);
+
+let catalogCache = readJson(CATALOG_CACHE_FILE, { items: [], updatedAt: 0 });
+if (!Array.isArray(catalogCache.items)) catalogCache = { items: [], updatedAt: 0 };
+
+app.get('/api/catalog', async (req, res) => {
+  try {
+    const now = Date.now();
+    if (catalogCache.items.length && now - catalogCache.updatedAt < 120_000) {
+      return res.json({ items: catalogCache.items, cached: true });
+    }
+    const url = `https://opensheet.elk.sh/${SHEET_ID}/${encodeURIComponent(SHEET_NAME)}`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const items = await r.json();
+    if (Array.isArray(items) && items.length) {
+      catalogCache = { items, updatedAt: now };
+      try { writeJson(CATALOG_CACHE_FILE, catalogCache); } catch (e) {}
+    }
+    res.json({ items: catalogCache.items, cached: false });
+  } catch (e) {
+    if (catalogCache.items.length) {
+      return res.json({ items: catalogCache.items, cached: true, stale: true });
+    }
+    res.status(502).json({ error: 'Catalog unavailable' });
+  }
+});
 
 function verifyTelegramInitData(initData) {
   try {
@@ -111,7 +143,7 @@ app.post('/api/order', upload.single('qrCode'), async (req, res) => {
 
     const platformIcon = order.platform === 'vk' ? '🔵' : '✈️';
     const platformName = order.platform === 'vk' ? 'VK' : 'Telegram';
-    
+
     const caption = `${platformIcon} <b>НОВАЯ ЗАЯВКА #${esc(order.orderId)}</b> [${platformName}]\n\n` +
       `📦 <b>Товар:</b> ${esc(order.product)}\n` +
       `📏 <b>Размер:</b> ${esc(order.size)}\n` +
@@ -121,20 +153,20 @@ app.post('/api/order', upload.single('qrCode'), async (req, res) => {
       `📱 <b>Имя:</b> ${esc(order.firstName || '—')}\n` +
       `🆔 <b>ID:</b> ${esc(order.userId || '—')}`;
 
-    // 1. Сначала отправляем фото товара из таблицы
-    if (order.image) {
-      try {
-        await bot.telegram.sendPhoto(ADMIN_ID, order.image, { 
-          caption: `📸 Фото товара для заявки #${esc(order.orderId)}` 
-        });
-      } catch (e) { console.log('Не удалось отправить фото товара:', e.message); }
-    }
-    
-    // 2. Затем отправляем QR-код клиента с полной информацией
-    if (qrCode) {
-      await bot.telegram.sendPhoto(ADMIN_ID, { source: qrCode }, { caption: caption, parse_mode: 'HTML' });
-    } else {
-      await bot.telegram.sendMessage(ADMIN_ID, caption, { parse_mode: 'HTML' });
+    if (ADMIN_ID) {
+      if (order.image) {
+        try {
+          await bot.telegram.sendPhoto(ADMIN_ID, order.image, {
+            caption: `📸 Фото товара для заявки #${esc(order.orderId)}`
+          });
+        } catch (e) { console.log('Не удалось отправить фото товара:', e.message); }
+      }
+
+      if (qrCode) {
+        await bot.telegram.sendPhoto(ADMIN_ID, { source: qrCode }, { caption: caption, parse_mode: 'HTML' });
+      } else {
+        await bot.telegram.sendMessage(ADMIN_ID, caption, { parse_mode: 'HTML' });
+      }
     }
 
     res.json({ success: true, orderId: order.orderId });
@@ -154,7 +186,7 @@ app.get('/api/orders', (req, res) => {
     if (user) userId = user.id;
   }
   if (!userId) return res.status(401).json({ error: 'Нет доступа' });
-  
+
   const orders = loadOrders()
     .filter(o => Number(o.userId) === Number(userId))
     .reverse()
@@ -174,7 +206,7 @@ app.get('/api/returns', (req, res) => {
     if (user) userId = user.id;
   }
   if (!userId) return res.status(401).json({ error: 'Нет доступа' });
-  
+
   const returns = loadReturns()
     .filter(r => Number(r.userId) === Number(userId))
     .reverse()
@@ -203,7 +235,7 @@ app.post('/api/return', upload.single('qrCode'), async (req, res) => {
 
     const platformIcon = ret.platform === 'vk' ? '🔵' : '✈️';
     const platformName = ret.platform === 'vk' ? 'VK' : 'Telegram';
-    
+
     const caption = `${platformIcon} <b>ВОЗВРАТ #${esc(ret.returnId)}</b> [${platformName}]\n\n` +
       `📦 <b>Товар:</b> ${esc(ret.product)}\n` +
       `🔢 <b>Заказ:</b> ${esc(ret.orderId)}\n` +
@@ -213,16 +245,18 @@ app.post('/api/return', upload.single('qrCode'), async (req, res) => {
       `📱 <b>Телефон:</b> ${esc(ret.phone)}\n\n` +
       `👤 <b>Клиент:</b> @${esc(ret.username || 'неизвестно')}`;
 
-    if (ret.image) {
-      try {
-        await bot.telegram.sendPhoto(ADMIN_ID, ret.image, { caption: `📸 Фото товара для возврата #${esc(ret.returnId)}` });
-      } catch (e) {}
-    }
-    
-    if (qrCode) {
-      await bot.telegram.sendPhoto(ADMIN_ID, { source: qrCode }, { caption: caption, parse_mode: 'HTML' });
-    } else {
-      await bot.telegram.sendMessage(ADMIN_ID, caption, { parse_mode: 'HTML' });
+    if (ADMIN_ID) {
+      if (ret.image) {
+        try {
+          await bot.telegram.sendPhoto(ADMIN_ID, ret.image, { caption: `📸 Фото товара для возврата #${esc(ret.returnId)}` });
+        } catch (e) {}
+      }
+
+      if (qrCode) {
+        await bot.telegram.sendPhoto(ADMIN_ID, { source: qrCode }, { caption: caption, parse_mode: 'HTML' });
+      } else {
+        await bot.telegram.sendMessage(ADMIN_ID, caption, { parse_mode: 'HTML' });
+      }
     }
 
     res.json({ success: true, returnId: ret.returnId });
@@ -235,7 +269,7 @@ app.post('/api/return', upload.single('qrCode'), async (req, res) => {
 });
 
 // === КОМАНДЫ БОТА ===
-const isAdmin = ctx => String(ctx.from?.id) === String(ADMIN_ID);
+const isAdmin = ctx => ADMIN_ID && String(ctx.from?.id) === String(ADMIN_ID);
 
 bot.command('status', async ctx => {
   if (!isAdmin(ctx)) return;
