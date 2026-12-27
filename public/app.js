@@ -19,7 +19,7 @@ var activeCategory = 'all', allUserOrders = [], allUserReturns = [];
 var SHEET_ID = '108ikNY2z7iMQj2PE9AC_3ege2g1_-9naUpscKnjGONs';
 var SHEET_NAME = 'Лист10';
 var SERVER_URL = 'https://brandx-ttereyaka.msk1.amvera.tech';
-var CACHE_KEY = 'brandx_products_cache_v2';
+var CACHE_KEY = 'brandx_products_cache_v3';
 
 var FALLBACK_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">' +
@@ -52,7 +52,7 @@ function normalizeRowKeys(row) {
 function normalizeImageUrl(url) {
   if (!url) return FALLBACK_IMG;
   var clean = String(url).trim();
-  if (!clean) return FALLBACK_IMG;
+  if (!clean || clean.indexOf('http') !== 0) return FALLBACK_IMG;
 
   var gdMatch = clean.match(/drive\.google\.com\/file\/d\/([^\/]+)/);
   if (gdMatch && gdMatch[1]) {
@@ -68,33 +68,65 @@ function normalizeImageUrl(url) {
   return clean;
 }
 
+function isHeaderlessRow(rawObj) {
+  var keys = Object.keys(rawObj || {});
+  var known = ['name', 'title', 'название', 'price', 'цена', 'image', 'img', 'фото', 'category', 'категория', 'id', 's', 'm', 'l'];
+  var hits = 0;
+  for (var i = 0; i < keys.length; i++) {
+    if (known.indexOf(String(keys[i]).toLowerCase().trim()) !== -1) hits++;
+  }
+  return hits === 0 && keys.length >= 3;
+}
+
 function parseSheetRows(rawData) {
   var list = [];
   if (!Array.isArray(rawData)) return list;
 
+  var headerless = rawData.length > 0 && isHeaderlessRow(rawData[0]);
+
   for (var i = 0; i < rawData.length; i++) {
-    var row = normalizeRowKeys(rawData[i]);
-    var name = String(pickField(row, ['name', 'title', 'название', 'товар', 'product'])).trim();
-    var priceRaw = pickField(row, ['price', 'цена', 'стоимость']);
-    var imageRaw = pickField(row, ['image', 'img', 'photo', 'pic', 'фото', 'картинка', 'ссылка']);
-    var categoryRaw = pickField(row, ['category', 'cat', 'категория', 'раздел']);
+    var raw = rawData[i] || {};
+    var row = normalizeRowKeys(raw);
+    var keys = Object.keys(raw);
 
-    if (!name && !priceRaw && !imageRaw) continue;
+    var name, categoryRaw, priceRaw, imageRaw, limitedVal, sizes = {};
 
-    var sizes = {};
-    var sizeMap = [
-      ['s', 'S'], ['m', 'M'], ['l', 'L'],
-      ['xl', 'XL'], ['2xl', '2XL'], ['xxl', '2XL'],
-      ['3xl', '3XL'], ['xxxl', '3XL']
-    ];
-    for (var s = 0; s < sizeMap.length; s++) {
-      var val = row[sizeMap[s][0]];
-      if (val !== undefined && String(val).trim() !== '') {
-        sizes[sizeMap[s][1]] = Number(String(val).replace(/[^\d.-]/g, '')) || 0;
+    if (headerless) {
+      // Фолбэк под раскладку с Лист10: [0]=название, [1]=категория, [2]=цена, [3]=фото, [4..7]=размеры, последний=limited
+      name = String(raw[keys[0]] || '').trim();
+      categoryRaw = String(raw[keys[1]] || 'other').trim();
+      priceRaw = raw[keys[2]];
+      imageRaw = raw[keys[3]];
+      var sizeNames = ['S', 'M', 'L', 'XL'];
+      for (var sIdx = 0; sIdx < sizeNames.length; sIdx++) {
+        var val = raw[keys[4 + sIdx]];
+        if (val !== undefined && String(val).trim() !== '') {
+          sizes[sizeNames[sIdx]] = Number(String(val).replace(/[^\d.-]/g, '')) || 0;
+        }
+      }
+      limitedVal = raw[keys[keys.length - 1]];
+    } else {
+      name = String(pickField(row, ['name', 'title', 'название', 'товар', 'product'])).trim();
+      priceRaw = pickField(row, ['price', 'цена', 'стоимость']);
+      imageRaw = pickField(row, ['image', 'img', 'photo', 'pic', 'фото', 'картинка', 'ссылка']);
+      categoryRaw = pickField(row, ['category', 'cat', 'категория', 'раздел']);
+      limitedVal = pickField(row, ['limited', 'лимитка', 'хит']);
+
+      var sizeMap = [
+        ['s', 'S'], ['m', 'M'], ['l', 'L'],
+        ['xl', 'XL'], ['2xl', '2XL'], ['xxl', '2XL'],
+        ['3xl', '3XL'], ['xxxl', '3XL']
+      ];
+      for (var s = 0; s < sizeMap.length; s++) {
+        var sVal = row[sizeMap[s][0]];
+        if (sVal !== undefined && String(sVal).trim() !== '') {
+          sizes[sizeMap[s][1]] = Number(String(sVal).replace(/[^\d.-]/g, '')) || 0;
+        }
       }
     }
 
-    var limitedVal = pickField(row, ['limited', 'лимитка', 'хит']);
+    if (!name && !priceRaw && !imageRaw) continue;
+
     var isLimited = false;
     if (limitedVal) {
       var limitedStr = String(limitedVal).toLowerCase().trim();
@@ -140,15 +172,12 @@ function loadData() {
   }
 
   var url = 'https://opensheet.elk.sh/' + SHEET_ID + '/' + encodeURIComponent(SHEET_NAME);
-  console.log('Загрузка таблицы:', url);
-
   fetch(url)
     .then(function(response) {
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response.json();
     })
     .then(function(rawData) {
-      console.log('Строк получено:', Array.isArray(rawData) ? rawData.length : 0);
       var parsedProducts = parseSheetRows(rawData);
       if (parsedProducts.length > 0) {
         products = parsedProducts;
