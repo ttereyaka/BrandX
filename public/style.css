@@ -7,6 +7,8 @@
   --muted: #9a9aa6;
   --accent: #ff5a1f;
   --accent-2: #ff7a45;
+  --gold: #ffd166;
+  --pine: #22c55e;
   --danger: #ff4d6d;
   --ok: #22c55e;
   --radius: 18px;
@@ -38,9 +40,24 @@ body {
   display: block;
 }
 
+/* Новогодняя гирлянда сверху */
+.garland {
+  height: 14px;
+  width: 100%;
+  background:
+    radial-gradient(circle at 12px 4px, #ff5a1f 4px, transparent 5px),
+    radial-gradient(circle at 38px 10px, #ffd166 4px, transparent 5px),
+    radial-gradient(circle at 64px 4px, #22c55e 4px, transparent 5px),
+    radial-gradient(circle at 90px 10px, #38bdf8 4px, transparent 5px);
+  background-size: 104px 14px;
+  background-repeat: repeat-x;
+  opacity: 0.92;
+  box-shadow: 0 2px 14px rgba(255, 209, 102, 0.14);
+}
+
 /* Header & Hero */
 .main-header {
-  padding: 16px 16px 10px;
+  padding: 14px 16px 10px;
 }
 
 .header-top {
@@ -67,6 +84,7 @@ body {
   font-family: 'Unbounded', sans-serif;
   font-weight: 800;
   font-size: 18px;
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.35);
 }
 
 .brand-info {
@@ -93,8 +111,8 @@ body {
   padding: 6px 10px;
   border-radius: 999px;
   background: rgba(34, 197, 94, 0.14);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  color: #86efac;
+  border: 1px solid rgba(255, 209, 102, 0.35);
+  color: #fde68a;
   font-size: 11px;
   font-weight: 700;
 }
@@ -111,10 +129,23 @@ body {
   border-radius: 22px;
   padding: 22px 20px;
   background:
-    radial-gradient(circle at 90% 15%, rgba(255, 90, 31, 0.35), transparent 55%),
-    linear-gradient(135deg, #1b1b20 0%, #111114 100%);
-  border: 1px solid var(--border);
+    radial-gradient(circle at 88% 18%, rgba(255, 209, 102, 0.22), transparent 45%),
+    radial-gradient(circle at 15% 85%, rgba(34, 197, 94, 0.16), transparent 50%),
+    linear-gradient(135deg, #1b1b22 0%, #111116 100%);
+  border: 1px solid rgba(255, 209, 102, 0.24);
   margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.hero-banner::after {
+  content: "❄ ✦ ❄";
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
 }
 
 .hero-label {
@@ -122,7 +153,7 @@ body {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: var(--accent-2);
+  color: var(--gold);
   margin-bottom: 8px;
 }
 
@@ -148,12 +179,13 @@ body {
   border: none;
   border-radius: 14px;
   padding: 12px 18px;
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent), #e63e00);
   color: #fff;
   font-family: 'Unbounded', sans-serif;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 6px 20px rgba(255, 90, 31, 0.28);
 }
 
 /* Search */
@@ -204,7 +236,7 @@ body {
 
 .cat-tab.active {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--gold);
   color: #fff;
 }
 
@@ -223,7 +255,7 @@ body {
 .catalog-label {
   font-size: 11px;
   font-weight: 800;
-  color: var(--accent);
+  color: var(--gold);
   letter-spacing: 0.06em;
 }
 
@@ -252,6 +284,10 @@ body {
   overflow: hidden;
   cursor: pointer;
   transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.prod-card:hover {
+  border-color: rgba(255, 209, 102, 0.32);
 }
 
 .prod-card:active {
@@ -350,7 +386,7 @@ body {
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   background: rgba(14, 14, 18, 0.94);
   backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid rgba(255, 209, 102, 0.18);
 }
 
 .nav-btn {
@@ -370,7 +406,7 @@ body {
 
 .nav-btn.active {
   background: rgba(255, 90, 31, 0.16);
-  color: var(--accent-2);
+  color: var(--gold);
 }
 
 .nav-icon {
@@ -399,7 +435,7 @@ body {
   background: var(--surface);
   border-radius: 26px 26px 0 0;
   overflow-y: auto;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid rgba(255, 209, 102, 0.25);
 }
 
 .sheet-handle {
@@ -469,7 +505,7 @@ body {
   font-family: 'Unbounded', sans-serif;
   font-size: 22px;
   font-weight: 800;
-  color: var(--accent-2);
+  color: var(--gold);
 }
 
 .stock-indicator {
@@ -537,7 +573,7 @@ body {
   border: none;
   border-radius: 16px;
   padding: 15px 18px;
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent), #e63e00);
   color: #fff;
   font-family: 'Unbounded', sans-serif;
   font-size: 12px;
@@ -585,7 +621,7 @@ body {
 .form-step-label {
   font-size: 10px;
   font-weight: 800;
-  color: var(--accent);
+  color: var(--gold);
   letter-spacing: 0.08em;
 }
 
@@ -639,8 +675,8 @@ body {
   font-size: 11px;
   padding: 4px 8px;
   border-radius: 8px;
-  background: rgba(255, 90, 31, 0.16);
-  color: var(--accent-2);
+  background: rgba(255, 209, 102, 0.14);
+  color: var(--gold);
   font-weight: 700;
 }
 
@@ -668,7 +704,7 @@ body {
 
 .upload-zone {
   display: block;
-  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+  border: 1.5px dashed rgba(255, 209, 102, 0.35);
   border-radius: 16px;
   padding: 22px 14px;
   text-align: center;
@@ -766,7 +802,7 @@ body {
   margin: 12px 0 22px;
   font-family: 'Unbounded', sans-serif;
   font-size: 13px;
-  color: var(--accent-2);
+  color: var(--gold);
 }
 
 /* Profile & Orders */
@@ -779,7 +815,7 @@ body {
   align-items: center;
   gap: 12px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid rgba(255, 209, 102, 0.22);
   border-radius: var(--radius);
   padding: 14px;
 }
@@ -788,13 +824,14 @@ body {
   width: 50px;
   height: 50px;
   border-radius: 16px;
-  background: linear-gradient(135deg, var(--accent), #ff9e44);
+  background: linear-gradient(135deg, var(--accent), var(--gold));
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'Unbounded', sans-serif;
   font-weight: 800;
   font-size: 20px;
+  color: #111;
 }
 
 .profile-info {
@@ -931,7 +968,7 @@ body {
 
 .order-track {
   font-size: 12px;
-  color: var(--accent-2);
+  color: var(--gold);
   margin-top: 4px;
 }
 
