@@ -45,7 +45,15 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 const publicPath = path.join(__dirname, 'public');
-app.use(express.static(publicPath, { maxAge: '7d' }));
+app.use(express.static(publicPath, {
+  etag: true,
+  maxAge: 0,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.css')) {
+      res.setHeader('Content-Type', 'text/css; charset=utf-8');
+    }
+  }
+}));
 app.get('/', (req, res) => res.sendFile(path.join(publicPath, 'index.html')));
 
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
@@ -271,6 +279,19 @@ app.post('/api/return', upload.single('qrCode'), async (req, res) => {
 // === КОМАНДЫ БОТА ===
 const isAdmin = ctx => ADMIN_ID && String(ctx.from?.id) === String(ADMIN_ID);
 
+async function safeAnswerCb(ctx, text) {
+  if (!ctx || typeof ctx.answerCbQuery !== 'function') return;
+  try {
+    await ctx.answerCbQuery(text);
+  } catch (e) {
+    console.warn('Skip expired callback_query:', e.message);
+  }
+}
+
+bot.catch((err, ctx) => {
+  console.error(`Telegraf error [${ctx?.updateType || 'unknown'}]:`, err.message);
+});
+
 bot.command('status', async ctx => {
   if (!isAdmin(ctx)) return;
   const [, id, st] = ctx.message.text.trim().split(/\s+/);
@@ -358,7 +379,7 @@ bot.on('callback_query', async ctx => {
   } else if (data === 'support') {
     await ctx.reply('Пишите менеджеру: @managerbrandx');
   }
-  await ctx.answerCbQuery();
+  await safeAnswerCb(ctx);
 });
 
 bot.launch().then(() => console.log('✅ Telegram бот запущен')).catch(e => console.error('Бот не запустился:', e));
